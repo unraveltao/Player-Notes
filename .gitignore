@@ -1,0 +1,12 @@
+node_modules/
+dist/
+target/
+.cargo-cache/
+.agent-local/
+PRIVATE-TASK.md
+opencode.json
+.env
+.env.*
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
