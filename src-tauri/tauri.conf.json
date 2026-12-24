@@ -13,10 +13,29 @@
       {
         "label": "main",
         "title": "Player Notes",
-        "width": 960,
-        "height": 680,
-        "minWidth": 720,
-        "minHeight": 520
+        "visible": false,
+        "focus": false,
+        "width": 442,
+        "height": 108,
+        "resizable": false,
+        "maximizable": false,
+        "center": true
+      },
+      {
+        "label": "quick",
+        "title": "Player Notes Quick Panel",
+        "url": "index.html?quick",
+        "width": 520,
+        "height": 56,
+        "center": true,
+        "visible": false,
+        "focus": false,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true
       }
     ],
     "security": {
@@ -24,6 +43,7 @@
     }
   },
   "bundle": {
-    "active": false
+    "active": false,
+    "icon": ["icons/icon.ico", "icons/icon.png"]
   }
 }

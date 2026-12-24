@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Player Notes · 黑金快捷搜索 · 示例数据</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ebca87;--line:#39362e;--dim:#b5afa1}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 45% 30%,#252520,#090a0a 85%);color:#f3efe5;font:15px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif;display:grid;place-content:start center;padding-top:12vh}
+main{display:flex;align-items:flex-start;gap:12px;width:min(976px,96vw);justify-content:flex-end;position:relative}
+section,aside{background:#151616;border:1px solid #79623b;border-radius:15px;box-shadow:0 20px 50px #0006;overflow:hidden}
+section{width:520px;max-width:100%}
+aside{position:absolute;right:532px;top:0;width:calc(100% - 532px);max-height:84vh;overflow:auto;scrollbar-width:thin}
+header,footer,.row,.title,.line{display:flex;align-items:center;gap:12px}
+header,.title{height:55px;padding:0 18px;color:var(--gold);background:linear-gradient(110deg,#24241f,#181918)}
+.title{border-bottom:1px solid var(--line);font-size:14px}
+input,button{color:inherit;background:none;border:0;font:inherit}
+input{flex:1;width:0;outline:0;font-size:19px;color:#fff9eb;caret-color:var(--gold)}
+button{cursor:pointer;padding:4px;color:var(--dim)}
+button:hover,button:focus-visible{color:var(--gold)}
+kbd{border:1px solid #514c40;border-radius:5px;font:12px 'Segoe UI';padding:2px 6px;color:#d2cbbc}
+small,footer,time,.hint{color:var(--dim);font-size:13px}
+.hint{display:flex;justify-content:space-between;padding:10px 18px;border-top:1px solid var(--line)}
+.row{margin:0 7px;padding:9px 12px;border:1px solid transparent;border-radius:8px;cursor:pointer}
+.row.on{background:#302d26}
+.row b{font-size:16px;font-weight:500}.row b+small{margin-left:14px}.row:hover button{color:var(--gold)}
+i{font:18px Georgia;color:var(--gold);width:23px;text-align:center}
+em{color:var(--gold);font-style:normal}
+.row>small{font:14px Georgia;width:12px}
+.row button{display:grid;place-items:center;padding:8px}
+.row [aria-pressed=true]{color:var(--gold);fill:currentColor}
+.row [aria-pressed=false]{fill:none}
+time,.end{margin-left:auto}
+footer{border-top:1px solid var(--line);padding:11px 17px;gap:8px;margin-top:7px}
+article{padding:16px 20px 18px;border-bottom:1px solid var(--line)}
+article.live{background:linear-gradient(110deg,#242219,#191917)}
+article:last-child{border:0}
+strong{font:22px Georgia,"Microsoft YaHei UI";color:#f6dca5}
+p{margin:9px 0 0;line-height:1.75;color:#e6e2d9}
+article small{display:block;margin-top:5px;color:#c1af8e}
+
+.line button,.actions button{font-size:13px}
+.edit{color:var(--gold)}
+article p{white-space:pre-wrap;overflow-wrap:anywhere}
+textarea{display:block;resize:vertical;width:100%;min-height:64px;margin:10px 0;padding:8px 10px;background:#101110;border:1px solid #504736;color:#f3efe5;font:inherit;border-radius:7px}
+textarea:focus{outline:1px solid var(--gold)}
+.actions{display:flex;align-items:center;gap:8px}
+.actions .save{color:#171511;background:var(--gold);padding:5px 11px;border-radius:6px}
+.actions button:disabled{opacity:.45;cursor:default}
+.line button:disabled,#clear:disabled{opacity:.45;cursor:default}
+
+#pins:empty,.empty{display:none}
+#list{max-height:58vh;overflow:auto}
+#list:empty:after{content:"没有匹配的玩家";display:block;padding:20px;text-align:center;color:var(--dim)}
+.note{width:min(520px,96vw);justify-self:end;margin:18px 0;text-align:center;font-size:13px;color:#ada899}
+@media(max-width:898px){main{flex-direction:column-reverse;align-items:center}aside{position:static;width:min(520px,100%)}}
+</style>
+<main>
+<aside hidden>
+<div class="title"><span id="summary"></span><button id="clear" class="end">清空固定</button></div>
+<div id="preview" aria-live="polite"></div><div id="pins"></div>
+</aside>
+<section>
+<header>
+<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="7.5"/><path d="M16 16l6 6"/></svg>
+<input autofocus autocomplete="off" aria-label="搜索玩家名字" placeholder="搜索玩家名字…" value="r">
+<button id="reset" aria-label="清空搜索"><kbd>Esc</kbd></button>
+</header>
+<div id="results">
+<div class="hint"><span id="count"></span><span>匹配度优先 · 同级按最近记录</span></div>
+<div id="list"></div>
+<footer><kbd>↑ ↓</kbd> 预览　<kbd>Enter</kbd> 固定 / 取消　<kbd>F2</kbd> 编辑 <span class="end">逗号分隔多人</span></footer>
+</div>
+</section>
+</main>
+<div class="note">Player Notes　·　交互原型　/　仅示例数据，确认后也只保留到刷新前</div>
+<script>
+const players = [
+  ["RiverFox","♠","今天","河牌谨慎","河牌面对大额下注时，连续两次弃牌。","转牌跟注很快，河牌会明显放慢。"],
+  ["RiverStone","♣","昨天","偏好慢打","强牌在翻牌圈过牌，转牌再加注。","两次在按钮位跟入，摊牌均为口袋对子。"],
+  ["BlueRiver","♦","12 月 21 日","下注积极","连续三次在按钮位率先加注。","遇到再加注时，有两次直接弃牌。"],
+  ["River_07","♥","12 月 19 日","偏松","小盲位经常跟注入池。","多人底池里，偏好看完转牌再决定。"],
+  ["北岸 River","♠","12 月 16 日","样本较少","两次在大盲位防守。","暂时没有看到摊牌。"],
+  ["MoonLake","♦","12 月 14 日","偏紧","前位入池较少。","最近一次摊牌是高对。"],
+  ["夜航","♣","12 月 11 日","河牌主动","错过听牌后在河牌主动下注。","大盲位面对小额加注时经常跟注。"]
+];
+const get = selector => document.querySelector(selector);
+const input = get("input"), list = get("#list"), pinned = new Set();
+let matches = [], index = -1;
+const pinIcon = '<svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M8 3h8l-1 7 4 4v1H5v-1l4-4zM12 15v7"/></svg>';
+
+const drafts = new Map();
+const edited = new Set();
+function edit(player){
+  if(!player) return;
+  if(!drafts.has(player)) drafts.set(player,player.slice(4));
+  pinned.add(player);
+  refreshPins();
+  const node=get("#pins").children[Array.from(pinned).indexOf(player)];
+  node.scrollIntoView({block:"nearest"});
+  node.querySelector("textarea").focus();
+}
+function card(player,live){
+  const [name,suit,date,tag,...notes] = player;
+  const draft=drafts.get(player);
+  const node=document.createElement("article");
+  if(live) node.className="live";
+  node.innerHTML='<div class="line"><i></i><strong></strong><button class="end"></button></div><small></small>';
+  node.querySelector("i").textContent=suit;
+  node.querySelector("strong").textContent=name;
+  const pin=node.querySelector("button");
+  pin.textContent=draft?"编辑中":live?"＋ 固定":"取消固定";
+  pin.disabled=!!draft;
+  pin.onclick=()=>toggle(player);
+  node.querySelector("small").textContent=tag+"　·　"+date+(draft?"　·　草稿":edited.has(player)?"　·　示例已更新":"");
+  if(!draft){
+    const button=document.createElement("button");
+    button.className="edit";
+    button.textContent="编辑笔记";
+    button.onclick=()=>edit(player);
+    node.querySelector(".line").append(button);
+    for(const note of notes){
+      const line=document.createElement("p");
+      line.textContent=note;
+      node.append(line);
+    }
+    return node;
+  }
+
+  const actions=document.createElement("div");
+  actions.className="actions";
+  actions.innerHTML='<button>＋ 加一条</button><button class="end">取消</button><button class="save">确认修改</button>';
+  const [add,cancel,save]=actions.querySelectorAll("button");
+  node.append(actions);
+  const validate=()=>{save.disabled=draft.some(note=>!note.trim())};
+  function field(value,i){
+    const area=document.createElement("textarea");
+    area.setAttribute("aria-label",name+" 笔记 "+(i+1));
+    area.rows=2;
+    area.placeholder="输入新的观察…";
+    area.value=value;
+    area.oninput=()=>{draft[i]=area.value;validate()};
+    node.insertBefore(area,actions);
+    return area;
+  }
+  draft.forEach(field);
+  add.onclick=()=>{
+    const i=draft.findIndex(note=>!note.trim());
+    if(i>=0) return node.querySelectorAll("textarea")[i].focus();
+    draft.push("");
+    field("",draft.length-1).focus();
+    validate();
+  };
+  cancel.onclick=()=>{drafts.delete(player);refreshPins()};
+  save.onclick=()=>{
+    player.splice(4,player.length-4,...draft.map(note=>note.trim()));
+    edited.add(player);
+    drafts.delete(player);
+    refreshPins();
+  };
+  validate();
+  return node;
+}
+function preview(){
+  const player = matches[index];
+  const live = player && !pinned.has(player);
+  get("aside").hidden = !live && !pinned.size;
+  get("#summary").textContent = (live?'快速预览':'玩家对照') + (pinned.size?'　·　已固定 '+pinned.size+' 人':'');
+  get("#clear").hidden = !pinned.size;
+  get("#clear").disabled = pinned.size===drafts.size;
+  get("#clear").textContent=drafts.size?"清除未编辑项":"清空固定";
+  get("#preview").replaceChildren(...(live?[card(player,true)]:[]));
+  Array.from(list.children).forEach((row,i)=>{
+    row.classList.toggle("on",index===i);
+    row.querySelector("button").setAttribute("aria-pressed",pinned.has(matches[i]));
+  });
+}
+function refreshPins(){
+  get("#pins").replaceChildren(...Array.from(pinned,p=>card(p,false)));
+  preview();
+  input.focus();
+}
+function toggle(player){
+  if(!player) return;
+  if(drafts.has(player)) return edit(player);
+  if(pinned.has(player)) pinned.delete(player);
+  else pinned.add(player);
+  refreshPins();
+  input.select();
+}
+function search(){
+  const terms=input.value.toLowerCase().split(/[,，、]/).map(s=>s.trim()).filter(Boolean);
+  const rank = ([name]) => {
+    const key = name.toLowerCase();
+    if(terms.includes(key)) return 0;
+    if(terms.some(term=>key.startsWith(term))) return 1;
+    return 2;
+  };
+  matches=players.filter(([name])=>terms.some(t=>name.toLowerCase().includes(t)))
+    .sort((a,b)=>rank(a)-rank(b));
+  index=-1;
+  get("#results").hidden=!terms.length;
+  get("#count").textContent="玩家　"+matches.length;
+  list.replaceChildren(...matches.map((player,i)=>{
+    const [name,suit,date,tag]=player;
+    const row=document.createElement("div");
+    row.className="row";
+    row.innerHTML='<small>'+(i+1)+'</small><i>'+suit+'</i><div><b></b><small>'+tag+'</small></div><time>'+date+'</time><button aria-label="固定 '+name+'">'+pinIcon+'</button>';
+    const label=row.querySelector("b");
+    const match=terms.find(t=>name.toLowerCase().includes(t));
+    const start=name.toLowerCase().indexOf(match);
+    const mark=document.createElement("em");
+    mark.textContent=name.slice(start,start+match.length);
+    label.append(name.slice(0,start),mark,name.slice(start+match.length));
+    row.onpointermove=()=>{if(index!==i){index=i; preview()}};
+    row.onclick=()=>{index=i; toggle(player)};
+    return row;
+  }));
+  preview();
+}
+input.oninput=search;
+get("#clear").onclick=()=>{for(const player of pinned) if(!drafts.has(player)) pinned.delete(player);refreshPins()};
+get("#reset").onclick=()=>{input.value="";search();input.focus()};
+input.onkeydown=e=>{
+  if(e.isComposing) return;
+  if(e.key==="F2"){e.preventDefault();return edit(matches[Math.max(index,0)])}
+  if(e.key==="Escape") get("#reset").click();
+  if(e.key==="Enter" && !e.repeat) toggle(matches[Math.max(index,0)]);
+  if(matches.length && ["ArrowUp","ArrowDown"].includes(e.key)){
+    e.preventDefault();
+    index=index<0?(e.key==="ArrowUp"?matches.length-1:0):(index+(e.key==="ArrowUp"?-1:1)+matches.length)%matches.length;
+    preview();
+    list.children[index].scrollIntoView({block:"nearest"});
+  }
+};
+search();
+input.focus();
+</script></html>
