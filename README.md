@@ -8,7 +8,7 @@
 
 一个快捷键唤出，输入名字看笔记。把几位玩家固定在一起，随时对照。
 
-[**下载 Windows x64 便携版**](https://github.com/unraveltao/Player-Notes/releases/download/v0.1.0-preview.1/Player-Notes-v0.1.0-preview.1-windows-x64.zip)　·　[更新说明](https://github.com/unraveltao/Player-Notes/releases/tag/v0.1.0-preview.1)　·　[反馈问题](https://github.com/unraveltao/Player-Notes/issues)
+[**下载 Windows x64 便携版**](https://github.com/unraveltao/Player-Notes/releases/download/v0.1.0-preview.2/Player-Notes-v0.1.0-preview.2-windows-x64.zip)　·　[更新说明](https://github.com/unraveltao/Player-Notes/releases/tag/v0.1.0-preview.2)　·　[反馈问题](https://github.com/unraveltao/Player-Notes/issues)
 
 <img src="docs/images/search.png" width="520" alt="唤出时只显示一条黑金搜索栏">
 
@@ -17,12 +17,17 @@
 > [!IMPORTANT]
 > **P0 预览版只在本次运行中暂存笔记。** 按 Esc 隐藏面板会保留草稿。退出软件、重启或重新加载会清空全部玩家和笔记。请勿用它保存重要资料。
 
+## v0.1.0-preview.2 更新
+
+- **长按拖动**　鼠标左键按住面板任意位置约 0.28 秒，再移动鼠标。搜索框、笔记区、玩家行和按钮都能拖动。要选中文字，按下后直接划选即可。
+- **暂存后继续写**　点击「确认暂存」后，面板保持打开，光标回到当前玩家的笔记框。补写后可再次暂存，按 <kbd>Esc</kbd> 收起面板。
+
 ## 第一次使用
 
 1. 解压 ZIP，运行 `playernotes.exe`。程序启动后驻留在 Windows 系统托盘。
 2. 按 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> 唤出搜索栏。要改键，右键托盘图标，选择「打开设置」，点击键帽后按下新组合。
-3. 输入 `RiverFox`，按 <kbd>Enter</kbd> 新建，写一条观察后点击「确认暂存」。面板会自动收起。
-4. 再次唤出，输入 `r` 就能找到刚才的笔记。试着再添加一位 `RiverSong`，用 <kbd>Enter</kbd> 分别固定两人。
+3. 输入 `RiverFox`，按 <kbd>Enter</kbd> 新建，写一条观察后点击「确认暂存」。看到「已暂存」后，可以接着写。
+4. 点击「继续搜人」，输入 `r` 就能找到刚才的笔记。试着再添加一位 `RiverSong`，用 <kbd>Enter</kbd> 分别固定两人。
 
 ## 搜索与对照
 
@@ -40,7 +45,7 @@
 | <kbd>↑</kbd> / <kbd>↓</kbd> 或鼠标悬停 | 切换预览 |
 | <kbd>Enter</kbd> 或点击已有玩家 | 固定或取消固定 |
 | <kbd>F2</kbd> 或「编辑笔记」 | 编辑选中的玩家 |
-| 拖动左侧六点手柄 | 默认在鼠标附近唤出，拖动后本次运行记住位置 |
+| 长按面板拖动，或直接拖动左侧手柄 | 默认在鼠标附近唤出，拖动后本次运行记住位置 |
 | <kbd>Esc</kbd> 或再次按唤出键 | 收起面板，保留草稿 |
 
 快捷键也支持双击 Ctrl、Alt 或 Shift。部分系统和游戏会先响应修饰键，遇到冲突时建议改用组合键。关闭设置窗口仍会驻留托盘，右键托盘图标选择「退出软件」才会结束运行。
@@ -55,7 +60,7 @@
 使用 Node.js 24、Rust stable MSVC、Visual Studio C++ 生成工具和 Windows SDK。以下命令检出与预览包对应的源码。
 
 ```powershell
-git clone --branch v0.1.0-preview.1 https://github.com/unraveltao/Player-Notes.git
+git clone --branch v0.1.0-preview.2 https://github.com/unraveltao/Player-Notes.git
 cd Player-Notes
 $env:RUSTUP_TOOLCHAIN = "stable-x86_64-pc-windows-msvc"
 npm ci
@@ -69,4 +74,4 @@ npm run tauri:build
 
 </details>
 
-[MIT License](LICENSE) · [预览版源码](https://github.com/unraveltao/Player-Notes/tree/v0.1.0-preview.1)
+[MIT License](LICENSE) · [预览版源码](https://github.com/unraveltao/Player-Notes/tree/v0.1.0-preview.2)
