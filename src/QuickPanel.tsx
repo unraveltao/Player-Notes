@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { playerMatches, searchTerms, updateDraft, type PlayerDraft } from "./players";
+import { usePanelDrag } from "./usePanelDrag";
 import "./quick.css";
 
 const stamp = (p: PlayerDraft) => p.text !== p.confirmed ? "草稿" :
@@ -29,9 +30,11 @@ export function QuickPanel() {
   const [pins, setPins] = useState<string[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState("");
+  usePanelDrag(panel, setError);
   const name = query.trim();
   const terms = searchTerms(name);
   const draft = players.find(p => p.name === editing);
+  const confirmed = draft !== undefined && draft.text === draft.confirmed;
   const matches = playerMatches(players, name);
   const canCreate = terms.length === 1 && !/[,，、]/.test(name) && matches[0]?.name.toLowerCase() !== name.toLowerCase();
   const count = matches.length || Number(canCreate);
@@ -120,22 +123,16 @@ export function QuickPanel() {
   }
 
   function confirm() {
-    if (!draft || !draft.text.trim()) return;
+    if (!draft || confirmed || !draft.text.trim()) return;
     setPlayers(updateDraft(players, { ...draft, confirmed: draft.text, updatedAt: Date.now() }));
-    search("");
-    input.current?.focus();
-    hide();
+    panel.current?.querySelector("textarea")?.focus();
   }
 
   return (
     <div className="quick-panel" ref={panel} lang="zh-CN">
       <section className="shell">
-        <div className="search" onMouseDown={event => {
-          if (event.button !== 0 || (event.target as Element).closest("button, input")) return;
-          event.preventDefault();
-          void invoke("drag_quick").catch(() => setError("移动失败"));
-        }}>
-          <span className="grip" title="按住拖动搜索栏" aria-hidden="true">⠿</span>
+        <div className="search">
+          <span className="grip" title="直接拖动，或长按面板任意位置拖动" aria-hidden="true">⠿</span>
           <svg aria-hidden width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
             <circle cx="10" cy="10" r="7.5" /><path d="M16 16l6 6" />
           </svg>
@@ -201,8 +198,8 @@ export function QuickPanel() {
             onChange={e => setPlayers(updateDraft(players, { ...draft, text: e.target.value }))} />
           <footer>
             <button onClick={() => { search(""); input.current?.focus(); }}>继续搜人</button>
-            <span>仅本次运行 · 退出清空</span>
-            <button disabled={!draft.text.trim()} onClick={confirm}>确认暂存</button>
+            <span role="status">{confirmed ? "已暂存 · 可继续补充 · 退出清空" : "仅本次运行 · 退出清空"}</span>
+            <button disabled={confirmed || !draft.text.trim()} onClick={confirm}>确认暂存</button>
           </footer>
         </div>}
       </section>
