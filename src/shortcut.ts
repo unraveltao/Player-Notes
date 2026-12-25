@@ -2,19 +2,19 @@ type Stroke = Pick<KeyboardEvent, "code" | "ctrlKey" | "shiftKey" | "altKey" | "
 
 export function readStroke(event: Stroke) {
   const { code, ctrlKey, altKey, shiftKey, metaKey } = event;
-  if (metaKey) throw new Error("Windows 键由系统使用，请换一个组合。");
+  if (metaKey) throw new Error("Windows key reserved.");
   if (/^(Control|Alt|Shift)(Left|Right)$/.test(code)) return null;
   const parts = [ctrlKey && "Ctrl", altKey && "Alt", shiftKey && "Shift"].filter(Boolean);
   const letter = /^Key[A-Z]$/.test(code);
   const fn = /^F([1-9]|1[0-9]|2[0-4])$/.test(code);
-  if (code === "F12") throw new Error("F12 是系统保留键，请换一个。");
+  if (code === "F12") throw new Error("F12 is reserved.");
   const extra = /^(Digit[0-9]|Numpad[0-9]|Space|Backquote|Insert|Home|End|PageUp|PageDown)$/.test(code);
   if (!fn && (!parts.length || (!letter && !extra) || (shiftKey && !ctrlKey && !altKey))) {
-    throw new Error("请使用组合键，或双击 Ctrl、Alt、Shift。");
+    throw new Error("Use a shortcut or double-tap Ctrl, Alt or Shift.");
   }
   const key = code.replace(/^(Key|Digit)/, "");
   if (parts.length === 1 && ctrlKey && /^(A|C|F|H|L|N|O|P|R|S|T|V|W|X|Y|Z|Space|Home|End|Insert)$/.test(key)) {
-    throw new Error("这是常用快捷键，请换一个组合。");
+    throw new Error("Choose a less common shortcut.");
   }
   return [...parts, key].join("+");
 }

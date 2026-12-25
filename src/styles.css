@@ -9,21 +9,9 @@ body { margin: 0; }
 button { font: inherit; cursor: pointer; }
 button:focus-visible { outline: 2px solid #f2ce8b; }
 
-.app { padding: 14px 18px; }
-.binding { display: flex; align-items: center; justify-content: space-between; height: 45px; }
-.binding strong { font-size: 16px; }
-.binding button {
-  display: flex;
-  align-items: center;
-  padding: 7px 10px;
-  border-radius: 9px;
-  border: 1px solid #524939;
-  color: #f0cf8d;
-  background: #101110;
-  min-height: 42px;
-}
-
-.binding button:hover, .binding button[aria-pressed="true"] { border-color: #ebca87; }
+.shortcut-bar:not([hidden]) { display: flex; align-items: center; min-height: 54px; padding: 4px 10px; }
+.shortcuts { flex: 1; text-align: center; }
+.binding { display: flex; align-items: center; justify-content: center; gap: 12px; color: #edca86; }
 .binding kbd {
   position: relative;
   background: #2b2924;
@@ -36,8 +24,7 @@ button:focus-visible { outline: 2px solid #f2ce8b; }
 
 .binding kbd + kbd::before { content: "+"; position: absolute; left: -15px; color: #c6ad7b; }
 .binding kbd + kbd { margin-left: 19px; }
-.shortcuts p { margin: 10px 24px 0 0; font-size: 13px; line-height: 18px; color: #cec7b8; }
-.health { position: absolute; right: 16px; top: 65px; background: none; color: #b9b19e; border: none; }
+.shortcuts p { margin: 2px 0; color: #cec7b8; font-size: 13px; }
 dialog { background: #191a18; color: #f0cf8d; border: 1px solid #77603b; border-radius: 8px; padding: 10px; }
 dialog pre { margin: 0; white-space: pre-wrap; font-size: 12px; }
 dialog button { float: right; color: inherit; background: transparent; border: none; }

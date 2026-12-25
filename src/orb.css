@@ -1,0 +1,24 @@
+.orb {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid #787975;
+  border-radius: 50%;
+  color: #bfc1bf;
+  background: radial-gradient(circle at 35% 20%, #323436, #131416 80%);
+  cursor: grab;
+  user-select: none;
+}
+.orb:active { cursor: grabbing; }
+.orb svg { pointer-events: none; }
+.orb[aria-pressed="true"] {
+  background: radial-gradient(circle at 35% 20%, #ffe5a5, #d9a44f 86%);
+  color: #241c0e;
+  border-color: #ffe4ad;
+}
+.orb[aria-pressed="true"][data-paused="true"] { color: #edca86; background: #211f1a; }
+.orb:hover { border-color: white; }
+.shortcuts .binding button { flex-wrap: wrap; max-width: 340px; row-gap: 4px; }
+.orb[data-error="true"] { color: #ffa595; border-color: currentColor; background: #271919; }

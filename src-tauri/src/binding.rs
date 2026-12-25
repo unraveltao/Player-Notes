@@ -42,7 +42,7 @@ pub fn parse_binding(binding: &str) -> Result<Binding, String> {
         || !valid_key
         || key == "F12"
     {
-        return Err("可用双击修饰键、功能键或带修饰键的组合。F12 为系统保留。".into());
+        return Err("Use a shortcut or double-tap. F12 is reserved.".into());
     }
     if (prefix == "Shift" && !function)
         || (prefix == "Ctrl"
@@ -85,7 +85,7 @@ pub fn parse_binding(binding: &str) -> Result<Binding, String> {
                 | "Alt+Shift+F4"
         )
     {
-        return Err(format!("{binding} 是常用快捷键，请换一个组合。"));
+        return Err(format!("{binding} is reserved. Choose another."));
     }
     binding
         .parse::<Shortcut>()

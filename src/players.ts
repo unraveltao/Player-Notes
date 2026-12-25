@@ -21,3 +21,24 @@ export function playerMatches(players: PlayerDraft[], query: string) {
 export function updateDraft(players: PlayerDraft[], draft: PlayerDraft) {
   return [draft, ...players.filter(player => player.name !== draft.name)];
 }
+
+export type PlayerAction = "Rename" | "Clear Note" | "Delete Player";
+
+export function changePlayer(players: PlayerDraft[], pins: string[], name: string,
+  action: PlayerAction, replacement = "") {
+  const next = replacement.trim();
+  if (action === "Delete Player") {
+    return { players: players.filter(p => p.name !== name), pins: pins.filter(n => n !== name) };
+  }
+  if (action === "Clear Note") {
+    return { players: players.map(p => p.name === name ? { name, text: "" } : p), pins };
+  }
+  if (!next || next.length > 80 || /[,，、]/.test(next)) throw new Error("Enter one name.");
+  if (players.some(p => p.name !== name && p.name.toLowerCase() === next.toLowerCase())) {
+    throw new Error("Name already in use.");
+  }
+  return {
+    players: players.map(p => p.name === name ? { ...p, name: next } : p),
+    pins: pins.map(n => n === name ? next : n),
+  };
+}

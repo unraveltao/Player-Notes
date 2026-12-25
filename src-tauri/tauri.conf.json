@@ -11,15 +11,22 @@
   "app": {
     "windows": [
       {
-        "label": "main",
-        "title": "Player Notes",
-        "visible": false,
+        "label": "orb",
+        "title": "Player Notes Orb",
+        "url": "index.html?orb",
+        "width": 34,
+        "minWidth": 34,
+        "minHeight": 34,
+        "height": 34,
         "focus": false,
-        "width": 442,
-        "height": 108,
+        "focusable": false,
+        "visible": false,
         "resizable": false,
-        "maximizable": false,
-        "center": true
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true
       },
       {
         "label": "quick",

@@ -3,6 +3,7 @@
 mod binding;
 #[cfg(windows)]
 mod double_tap;
+mod orb;
 mod placement;
 
 use binding::{parse_binding, Binding};
@@ -14,8 +15,8 @@ use std::sync::{
 };
 use tauri::{
     menu::{Menu, MenuItem},
-    tray::TrayIconBuilder,
-    Manager, WebviewWindow,
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    Emitter, Manager, WebviewWindow,
 };
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
@@ -30,8 +31,8 @@ fn set_recording(
     enabled: bool,
     recording: tauri::State<AtomicBool>,
 ) -> Result<(), String> {
-    if window.label() != "main" {
-        return Err("仅主窗口可以录制快捷键".into());
+    if window.label() != "quick" {
+        return Err("Only the quick panel can record shortcuts.".into());
     }
     recording.store(enabled, Ordering::Relaxed);
     Ok(())
@@ -42,11 +43,11 @@ fn bind_shortcut(
     binding: String,
     state: tauri::State<Active>,
 ) -> Result<(), String> {
-    if window.label() != "main" {
-        return Err("请在主窗口设置快捷键".into());
+    if window.label() != "quick" {
+        return Err("Quick panel only.".into());
     }
     let next = parse_binding(&binding)?;
-    let mut current = state.lock().map_err(|_| "快捷键状态不可用")?;
+    let mut current = state.lock().map_err(|_| "Shortcut unavailable.")?;
     if *current == Some(next) {
         return Ok(());
     }
@@ -60,7 +61,7 @@ fn bind_shortcut(
                 if enable {
                     manager
                         .register(key)
-                        .map_err(|_| "快捷键可能已被占用，请换一个组合。".to_string())
+                        .map_err(|_| "Shortcut in use. Choose another.".to_string())
                 } else {
                     manager.unregister(key).map_err(|e| e.to_string())
                 }
@@ -70,12 +71,12 @@ fn bind_shortcut(
                 {
                     app.state::<double_tap::Watch>()
                         .send(enable.then_some(modifier))
-                        .map_err(|_| "双击修饰键检测不可用，请重启。".to_string())
+                        .map_err(|_| "Double-tap unavailable. Restart the app.".to_string())
                 }
                 #[cfg(not(windows))]
                 {
                     let _ = modifier;
-                    Err("仅 Windows 支持双击修饰键。".into())
+                    Err("Double-tap requires Windows.".into())
                 }
             }
         }
@@ -86,8 +87,8 @@ fn bind_shortcut(
         if !matches!((old, next), (Binding::DoubleTap(_), Binding::DoubleTap(_))) {
             if let Err(error) = change(old, false) {
                 change(next, false)
-                    .map_err(|rollback| format!("请重启应用。{error} / {rollback}"))?;
-                return Err(format!("无法解除原快捷键。{error}"));
+                    .map_err(|rollback| format!("Restart the app. {error} / {rollback}"))?;
+                return Err(format!("Could not release shortcut. {error}"));
             }
         }
     }
@@ -98,15 +99,15 @@ fn bind_shortcut(
 #[tauri::command]
 fn hide_quick(window: WebviewWindow) -> Result<(), String> {
     if window.label() != "quick" {
-        return Err("仅适用于快捷栏".into());
+        return Err("Quick panel only.".into());
     }
-    window.hide().map_err(|e| e.to_string())
+    hide_panel(&window).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 fn resize_quick(window: WebviewWindow, height: u32) -> Result<(), String> {
     if window.label() != "quick" || !(56..=720).contains(&height) {
-        return Err("快捷栏尺寸无效".into());
+        return Err("Invalid panel size.".into());
     }
     placement::layout(&window, height, false).map_err(|e| e.to_string())
 }
@@ -114,42 +115,42 @@ fn resize_quick(window: WebviewWindow, height: u32) -> Result<(), String> {
 #[tauri::command]
 fn drag_quick(window: WebviewWindow) -> Result<(), String> {
     if window.label() != "quick" {
-        return Err("仅适用于快捷栏".into());
+        return Err("Quick panel only.".into());
     }
     window.start_dragging().map_err(|e| e.to_string())
 }
 
-fn toggle(panel: &WebviewWindow) -> tauri::Result<()> {
-    if panel.is_visible()? {
-        return panel.hide();
-    }
+fn hide_panel(panel: &WebviewWindow) -> tauri::Result<()> {
+    panel.hide()?;
+    orb::pause(panel.app_handle(), false);
+    Ok(())
+}
+
+fn show_panel(panel: &WebviewWindow) -> tauri::Result<()> {
     let height = panel
         .inner_size()?
         .to_logical::<u32>(panel.scale_factor()?)
         .height;
     placement::layout(panel, height, true)?;
     panel.show()?;
+    orb::pause(panel.app_handle(), true);
     panel.set_focus()?;
     panel.as_ref().set_focus()
 }
 
-fn show_settings(app: &tauri::AppHandle) -> tauri::Result<()> {
-    if let Some(main) = app.get_webview_window("main") {
-        // The always-on-top quick panel would cover the centered settings.
-        if let Some(panel) = app.get_webview_window("quick") {
-            panel.hide()?;
-        }
-        main.unminimize()?;
-        main.show()?;
-        main.set_focus()?;
+fn tray_panel(app: &tauri::AppHandle, mode: &str) -> tauri::Result<()> {
+    if let Some(panel) = app.get_webview_window("quick") {
+        panel.emit_to("quick", "tray-panel", mode)?;
+        show_panel(&panel)?;
     }
     Ok(())
 }
 
 fn setup_tray(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    let settings = MenuItem::with_id(app, "open-settings", "打开设置", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "退出软件", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&settings, &quit])?;
+    let settings = MenuItem::with_id(app, "open-settings", "Change shortcut", true, None::<&str>)?;
+    let letters = MenuItem::with_id(app, "letters", "Orb letters", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&settings, &letters, &quit])?;
     let icon = app
         .default_window_icon()
         .ok_or("Missing Player Notes icon")?;
@@ -157,10 +158,30 @@ fn setup_tray(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .icon(icon.clone())
         .tooltip("Player Notes")
         .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_tray_icon_event(|tray, event| {
+            if matches!(
+                event,
+                TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                }
+            ) {
+                if let Err(error) = tray_panel(tray.app_handle(), "search") {
+                    eprintln!("Opening search: {error}");
+                }
+            }
+        })
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open-settings" => {
-                if let Err(error) = show_settings(app) {
+                if let Err(error) = tray_panel(app, "shortcut") {
                     eprintln!("Opening Player Notes settings: {error}");
+                }
+            }
+            "letters" => {
+                if let Err(error) = tray_panel(app, "letters") {
+                    eprintln!("Orb settings: {error}");
                 }
             }
             "quit" => app.exit(0),
@@ -176,7 +197,12 @@ fn recording(app: &tauri::AppHandle) -> bool {
 
 fn toggle_quick(app: &tauri::AppHandle) {
     if let Some(panel) = app.get_webview_window("quick") {
-        if let Err(error) = toggle(&panel) {
+        let result = match panel.is_visible() {
+            Ok(true) => hide_panel(&panel),
+            Ok(false) => show_panel(&panel),
+            Err(error) => Err(error),
+        };
+        if let Err(error) = result {
             eprintln!("Quick Panel: {error}");
         }
     }
@@ -189,46 +215,47 @@ fn main() {
             app.manage(double_tap::start(app.handle())?);
             #[cfg(windows)]
             placement::move_event_target();
+            orb::setup(app.handle())?;
             setup_tray(app)
         })
+        .manage(Mutex::new(orb::Orb::default()))
         .manage(Mutex::new(placement::Placement::default()))
         .manage(AtomicBool::new(false))
         .manage(Mutex::new(None::<Binding>))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, _, event| {
+                .with_handler(|app, shortcut, event| {
                     if event.state == ShortcutState::Pressed && !recording(app) {
-                        toggle_quick(app);
+                        let primary = app
+                            .state::<Active>()
+                            .lock()
+                            .is_ok_and(|binding| *binding == Some(Binding::Registered(*shortcut)));
+                        if primary {
+                            toggle_quick(app);
+                        } else {
+                            orb::pressed(app, shortcut);
+                        }
                     }
                 })
                 .build(),
         )
         .on_window_event(|window, event| match event {
-            tauri::WindowEvent::CloseRequested { api, .. }
-                if matches!(window.label(), "quick" | "main") =>
-            {
+            tauri::WindowEvent::CloseRequested { api, .. } if window.label() == "quick" => {
                 api.prevent_close();
-                if window.label() == "main" {
-                    window.state::<AtomicBool>().store(false, Ordering::Relaxed);
-                    if let Some(panel) = window.get_webview_window("quick") {
-                        if let Err(error) = panel.hide() {
-                            eprintln!("Hiding Quick Panel: {error}");
-                        }
+                if let Some(panel) = window.get_webview_window("quick") {
+                    if let Err(error) = hide_panel(&panel) {
+                        eprintln!("Hiding panel: {error}");
                     }
                 }
-                if let Err(error) = window.hide() {
-                    eprintln!("Hiding {}: {error}", window.label());
-                }
             }
-            tauri::WindowEvent::Focused(false) if window.label() == "main" => {
+            tauri::WindowEvent::Focused(false) if window.label() == "quick" => {
                 window.state::<AtomicBool>().store(false, Ordering::Relaxed)
-            }
-            tauri::WindowEvent::Destroyed if window.label() == "main" => {
-                window.app_handle().exit(0)
             }
             _ => {}
         })
         .invoke_handler(tauri::generate_handler![
+            orb::orb_status,
+            orb::orb_action,
             native_health,
             bind_shortcut,
             set_recording,

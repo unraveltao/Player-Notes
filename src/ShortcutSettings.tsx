@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { modifierKey, readStroke, supportedPreference } from "./shortcut";
+import { Icon } from "./Icon";
 
 const preference = "quick-shortcut";
-
 
 function savedBinding() {
   try {
@@ -13,7 +13,7 @@ function savedBinding() {
   }
 }
 
-export function ShortcutSettings() {
+export function ShortcutSettings({ visible }: { visible: boolean }) {
   const tap = useRef({ key: "", start: 0, end: 0 });
   const receivedKey = useRef("");
   const [initial] = useState(savedBinding);
@@ -31,9 +31,9 @@ export function ShortcutSettings() {
       if (save) {
         try {
           localStorage.setItem(preference, binding);
-          setMessage("已更新快捷键");
+          setMessage("Shortcut updated");
         } catch {
-          setMessage("快捷键已生效，但无法保存到下次启动。");
+          setMessage("Active for this session only.");
         }
       }
     } catch (cause) {
@@ -49,12 +49,16 @@ export function ShortcutSettings() {
     tap.current = { key: "", start: 0, end: 0 };
     receivedKey.current = "";
     setRecording(enabled);
-    setMessage(enabled ? "按组合键或双击 Ctrl、Alt、Shift，Esc 取消" : "已取消录制");
+    setMessage(enabled ? "Press keys or double-tap Ctrl, Alt or Shift." : "");
     void invoke("set_recording", { enabled }).catch(() => {
       setRecording(false);
-      setMessage("录制状态同步失败，请重新启动。");
+      setMessage("Recording failed. Restart the app.");
     });
   }
+
+  useEffect(() => {
+    if (!visible && recording) listen(false);
+  }, [visible, recording]);
 
   function capture(event: React.KeyboardEvent<HTMLButtonElement>) {
     if (!recording || event.key === "Tab") return;
@@ -84,16 +88,16 @@ export function ShortcutSettings() {
   }
 
   return (
-    <section className="shortcuts" lang="zh-CN">
+    <section hidden={!visible} className="shortcuts" lang="en">
       <div className="binding">
-        <strong>快速唤出</strong>
-        <button type="button" aria-pressed={recording} disabled={busy}
-          aria-label={recording ? "取消录制" : "录制快捷键 " + active}
+        <Icon name="Keyboard" />
+        <button type="button" title={recording ? "Cancel recording" : "Change shortcut"} aria-pressed={recording} disabled={busy}
+          aria-label={recording ? "Cancel recording" : "Record shortcut " + active}
           onClick={() => listen(!recording)}
           onBlur={() => {
             if (recording) {
               listen(false);
-              setMessage("焦点已移开，录制取消。若快捷键已被占用，请换一个。");
+              setMessage("Lost focus. Try another shortcut.");
             }
           }}
           onKeyDown={capture}
@@ -109,22 +113,22 @@ export function ShortcutSettings() {
                 void register(key + "+" + key, true);
               } else {
                 last.end = event.timeStamp;
-                setMessage("再按一次 " + key + "，或按 Esc 取消");
+                setMessage("Press " + key + " again or Esc to cancel.");
               }
               return;
             }
             if (recording && event.code !== receivedKey.current && /^(Key|Digit|F\d)/.test(event.code) && (event.ctrlKey || event.altKey)) {
-              setMessage("未能录入，快捷键可能已被占用。请重试或按 Esc。");
+              setMessage("Shortcut unavailable. Retry or press Esc.");
             }
           }}>
-          {recording ? "●　正在监听…" : active
+          {recording ? "Listening…" : active
             ? /^(Ctrl|Alt|Shift)\+\1$/.test(active)
-              ? <kbd>双击 {active.split("+")[0]}</kbd>
+              ? <kbd>Double-tap {active.split("+")[0]}</kbd>
               : active.split("+").map(part => <kbd key={part}>{part}</kbd>)
-            : busy ? "注册中…" : "点击录制"}
+            : busy ? "…" : <Icon name="Edit" />}
         </button>
       </div>
-      <p role="status">{message || "点击键帽改绑 · 支持组合键或双击 Ctrl、Alt、Shift"}</p>
+      {message && <p role="status">{message}</p>}
     </section>
   );
 }

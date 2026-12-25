@@ -1,22 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { playerMatches, searchTerms, updateDraft, type PlayerDraft } from "./players";
+import { changePlayer, type PlayerAction, playerMatches, searchTerms, updateDraft, type PlayerDraft } from "./players";
 import { usePanelDrag } from "./usePanelDrag";
+import { listen } from "@tauri-apps/api/event";
+import { Icon, Pin } from "./Icon";
+import ShortcutBar from "./App";
 import "./quick.css";
 
-const stamp = (p: PlayerDraft) => p.text !== p.confirmed ? "草稿" :
-  p.updatedAt ? new Date(p.updatedAt).toLocaleTimeString("zh-CN", {hour:"2-digit", minute:"2-digit"}) : "已暂存";
-
-function suit(name: string) {
-  return "♠♣♦♥"[Array.from(name).reduce((sum, c) => sum + c.charCodeAt(0), 0) % 4];
-}
-
-function Pin({ active }: { active: boolean }) {
-  return <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" stroke="currentColor"
-    strokeWidth="1.6" strokeLinejoin="round" fill={active ? "currentColor" : "none"}>
-    <path d="M8 3h8l-1 7 4 4v1H5v-1l4-4zM12 15v7" />
-  </svg>;
-}
+const actions: PlayerAction[] = ["Rename", "Clear Note", "Delete Player"];
 
 export function QuickPanel() {
   const input = useRef<HTMLInputElement>(null);
@@ -28,39 +19,79 @@ export function QuickPanel() {
   const [recent, setRecent] = useState(false);
   const [index, setIndex] = useState(0);
   const [pins, setPins] = useState<string[]>([]);
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ name: string; isNew: boolean } | null>(null);
   const [error, setError] = useState("");
+  const [menu, setMenu] = useState("");
+  const [action, setAction] = useState<PlayerAction | null>(null);
+  const [replacement, setReplacement] = useState("");
+  const [baseline, setBaseline] = useState<PlayerDraft[]>([]);
+  const [copied, setCopied] = useState(false);
+  const [settings, setSettings] = useState("");
   usePanelDrag(panel, setError);
+
+  useEffect(() => {
+    const subscription = listen<string>("tray-panel", ({ payload }) => {
+      setSettings(payload === "shortcut" || payload === "letters" ? payload : "");
+      if (payload === "search") {
+        setMenu("");
+        setAction(null);
+        setReplacement("");
+        setError("");
+        setEditing(null);
+        setBaseline([]);
+        setQuery("");
+        setRecent(false);
+        setIndex(0);
+        requestAnimationFrame(() => input.current?.focus());
+      }
+    });
+    return () => { void subscription.then(stop => stop()); };
+  }, []);
   const name = query.trim();
   const terms = searchTerms(name);
-  const draft = players.find(p => p.name === editing);
+  const draft = players.find(p => p.name === editing?.name);
   const confirmed = draft !== undefined && draft.text === draft.confirmed;
   const matches = playerMatches(players, name);
   const canCreate = terms.length === 1 && !/[,，、]/.test(name) && matches[0]?.name.toLowerCase() !== name.toLowerCase();
   const count = matches.length || Number(canCreate);
-  const expanded = !draft && (!!name || recent);
+  const expanded = !menu && !draft && (!!name || recent);
   const selected = expanded ? matches[index] : undefined;
   const live = selected && !pins.includes(selected.name) ? selected : undefined;
   const pinned = pins.flatMap(key => players.filter(p => p.name === key));
   const visible = live ? [live, ...pinned] : pinned;
 
   useEffect(() => {
-    const focus = () => (panel.current?.querySelector("textarea") || input.current)?.focus();
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing || event.repeat) return;
+      if (panel.current?.querySelector("dialog[open]")) return;
       event.preventDefault();
-      hide();
+      if (settings) setSettings("");
+      else if (menu) closeMenu();
+      else hide();
     };
     window.addEventListener("keydown", escape, true);
+    if (settings) {
+      panel.current?.querySelector<HTMLButtonElement>(".shortcuts:not([hidden]) .binding button")?.focus();
+    } else if (menu) {
+      const field = panel.current?.querySelector<HTMLInputElement>(".action input");
+      if (field) field.select();
+      else panel.current?.querySelector<HTMLButtonElement>(".action button")?.focus();
+    } else {
+      (panel.current?.querySelector("textarea") || input.current)?.focus();
+    }
+    return () => window.removeEventListener("keydown", escape, true);
+  }, [menu, action, settings]);
+
+  useEffect(() => {
+    const focus = () => (panel.current?.querySelector<HTMLElement>(".shortcut-bar:not([hidden]) .shortcuts:not([hidden]) .binding button, .action input, .action button, textarea") || input.current)?.focus();
     focus();
     window.addEventListener("focus", focus);
     const observer = new ResizeObserver(([entry]) => {
       void invoke("resize_quick", { height: Math.ceil(entry.contentRect.height) })
-        .catch(() => setError("调整窗口失败"));
+        .catch(() => setError("Resize failed"));
     });
     if (panel.current) observer.observe(panel.current);
     return () => {
-      window.removeEventListener("keydown", escape, true);
       observer.disconnect();
       window.removeEventListener("focus", focus);
     };
@@ -96,10 +127,46 @@ export function QuickPanel() {
   }, [selected?.name, pins]);
 
   function hide() {
-    void invoke("hide_quick").catch(() => setError("隐藏失败"));
+    void invoke("hide_quick").catch(() => setError("Hide failed"));
+  }
+
+  function closeMenu() {
+    setMenu("");
+    setReplacement("");
+    setAction(null);
+    setError("");
+    input.current?.focus();
+  }
+
+  function applyAction() {
+    if (!action) return;
+    try {
+      const next = changePlayer(players, pins, menu, action, replacement);
+      setPlayers(next.players);
+      setPins(next.pins);
+      if (action === "Rename") search(replacement.trim());
+      if (action === "Delete Player") search("");
+      closeMenu();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Update failed");
+    }
+  }
+
+  async function copySession() {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(players, null, 2));
+      setError("");
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1400);
+    } catch {
+      setError("Clipboard unavailable");
+    }
   }
 
   function search(value: string) {
+    if (menu) closeMenu();
+    setError("");
+    setBaseline([]);
     setQuery(value);
     setEditing(null);
     setRecent(false);
@@ -116,109 +183,145 @@ export function QuickPanel() {
   function edit(player?: PlayerDraft) {
     const target = player ?? (canCreate ? { name, text: "" } : null);
     if (!target) return;
+    setBaseline(players);
     setPlayers(updateDraft(players, target));
-    setEditing(target.name);
+    setEditing({ name: target.name, isNew: !player });
     setQuery(target.name);
     setIndex(0);
   }
 
   function confirm() {
     if (!draft || confirmed || !draft.text.trim()) return;
-    setPlayers(updateDraft(players, { ...draft, confirmed: draft.text, updatedAt: Date.now() }));
+    const saved = updateDraft(players, { ...draft, confirmed: draft.text, updatedAt: Date.now() });
+    setPlayers(saved);
+    setBaseline(saved);
     panel.current?.querySelector("textarea")?.focus();
   }
 
   return (
-    <div className="quick-panel" ref={panel} lang="zh-CN">
+    <div className="quick-panel" ref={panel} lang="en">
       <section className="shell">
-        <div className="search">
-          <span className="grip" title="直接拖动，或长按面板任意位置拖动" aria-hidden="true">⠿</span>
-          <svg aria-hidden width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-            <circle cx="10" cy="10" r="7.5" /><path d="M16 16l6 6" />
-          </svg>
-          <input ref={input} aria-label="玩家名字" placeholder="搜索玩家名字…" autoComplete="off" spellCheck={false}
-            value={query} maxLength={80} onChange={e => search(e.target.value)}
-            onFocus={e => { if (draft) e.target.select(); }}
-            role="combobox" aria-expanded={expanded} aria-controls={expanded ? "matches" : undefined}
-            aria-activedescendant={expanded && count ? "player-" + index : undefined}
-            onKeyDown={event => {
-              if (event.nativeEvent.isComposing) return;
-              if (event.key === "Enter" || event.key === "F2") {
-                event.preventDefault();
-                if (event.repeat) return;
-                if (selected && event.key === "Enter") pin(selected);
-                else if (expanded) edit(selected);
-                else if (draft) panel.current?.querySelector("textarea")?.focus();
-                else setRecent(true);
-              }
-              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-                event.preventDefault();
-                setEditing(null);
-                setRecent(true);
-                const step = event.key === "ArrowDown" ? 1 : -1;
-                setIndex(expanded && count ? (index + step + count) % count : 0);
-              }
-            }} />
-          <button className="dismiss" aria-label="隐藏快捷栏" title="隐藏快捷栏 (Esc)" onClick={hide}>{error || "Esc"}</button>
-        </div>
-        {expanded && <>
-          <div className="hint">玩家　{matches.length}<span>匹配度优先 · 同级按最近记录</span></div>
-          <div ref={list} role="listbox" id="matches" aria-label="本次运行的玩家">
-            {matches.map((player, i) => {
-              const key = player.name.toLowerCase();
-              const term = terms.find(t => key.includes(t)) || "";
-              const start = key.indexOf(term);
-              const end = start + term.length;
-              const preview = player.text.replace(/^【测试】/, "").split(/[，。；、\n]/)[0];
-              const fixed = pins.includes(player.name);
-              return <button key={player.name} id={"player-" + i} role="option" aria-selected={index === i}
-                aria-label={player.name + (fixed ? " 已固定" : " 固定")}
-                onPointerMove={() => setIndex(i)} onClick={() => pin(player)}>
-                <small>{i + 1}</small><i>{suit(player.name)}</i>
-                <b>{player.name.slice(0, start)}<mark>{player.name.slice(start, end)}</mark>{player.name.slice(end)}</b>
-                <span>{preview || "暂无笔记"}</span><time>{stamp(player)}</time>
-                <Pin active={fixed} />
-              </button>;
-            })}
-            {canCreate && !matches.length && <button role="option" id="player-0" aria-selected="true" onClick={() => edit()}>
-              ＋ 新建草稿「{name}」
-            </button>}
+        <ShortcutBar mode={settings} onBack={() => setSettings("")} />
+        <div hidden={!!settings}>
+          <div className="search">
+            <span className="grip" title="Drag or hold anywhere to move" aria-hidden="true">⠿</span>
+            <svg aria-hidden width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round">
+              <circle cx="10" cy="10" r="7.5" /><path d="M16 16l6 6" />
+            </svg>
+            <input ref={input} aria-label="Player name" placeholder="Search players…" autoComplete="off" spellCheck={false}
+              value={query} maxLength={80} onChange={e => search(e.target.value)}
+              onFocus={e => { if (draft) e.target.select(); }}
+              role="combobox" aria-expanded={expanded} aria-controls={expanded ? "matches" : undefined}
+              aria-activedescendant={expanded && count ? "player-" + index : undefined}
+              onKeyDown={event => {
+                if (event.nativeEvent.isComposing || menu) return;
+                if (event.key === "Enter" || event.key === "F2") {
+                  event.preventDefault();
+                  if (event.repeat) return;
+                  if (selected && event.key === "Enter") pin(selected);
+                  else if (expanded) edit(selected);
+                  else if (draft) panel.current?.querySelector("textarea")?.focus();
+                  else setRecent(true);
+                }
+                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                  event.preventDefault();
+                  setEditing(null);
+                  setRecent(true);
+                  const step = event.key === "ArrowDown" ? 1 : -1;
+                  setIndex(expanded && count ? (index + step + count) % count : 0);
+                }
+              }} />
+            {!menu && !draft && pins.length > 1 && <button aria-label="Unpin all" title="Unpin all" onClick={() => setPins([])}><Icon name="Unpin" /></button>}
+            {query && <button title="Clear search" aria-label="Clear search" onClick={() => {
+              search(""); input.current?.focus();
+            }}><Icon name="Close" /></button>}
+            <button className="dismiss" title="Hide (Esc)" aria-label="Hide" onClick={hide}><Icon name="Hide" /></button>
           </div>
-          <footer>
-            <kbd>↑ ↓</kbd> 预览 <kbd>Enter</kbd> {matches.length ? "固定 / 取消" : "新建"} <kbd>F2</kbd> 编辑
-            {canCreate && matches.length > 0
-              ? <button className="add"
-                  onClick={() => edit()}>＋ 新建</button>
-              : <span>逗号分隔多人</span>}
-          </footer>
-        </>}
-        {draft && <div className="editor">
-          <strong>{draft.name}</strong>
-          <textarea aria-label="观察笔记" placeholder="输入观察笔记…" value={draft.text}
-            onChange={e => setPlayers(updateDraft(players, { ...draft, text: e.target.value }))} />
-          <footer>
-            <button onClick={() => { search(""); input.current?.focus(); }}>继续搜人</button>
-            <span role="status">{confirmed ? "已暂存 · 可继续补充 · 退出清空" : "仅本次运行 · 退出清空"}</span>
-            <button disabled={confirmed || !draft.text.trim()} onClick={confirm}>确认暂存</button>
-          </footer>
-        </div>}
-      </section>
-      {!draft && visible.length > 0 && <section className="compare">
-        <div className="heading">{live ? "快速预览" : "玩家对照"}
-          {pins.length > 0 && <>　·　已固定 {pins.length} 人<button onClick={() => setPins([])}>清空固定</button></>}
-          {!pins.length && <span>仅本次运行 · 退出清空</span>}
-        </div>
-        <div className="cards" ref={cards}>
-          {visible.map(player => <article key={player.name} className={player === live ? "live" : ""}>
-            <div className="line"><i>{suit(player.name)}</i><strong>{player.name}</strong>
-              <button onClick={() => pin(player)}>{player === live ? "＋ 固定" : "取消固定"}</button>
-              <button className="edit" onClick={() => edit(player)}>编辑笔记</button>
+          {error && <div role="alert">{error}</div>}
+          {menu && <form className="action" onSubmit={e => { e.preventDefault(); applyAction(); }}>
+            <div className="line">
+              <strong>{menu}</strong>
+              {!action && <div className="choices" role="group" aria-label="Player actions">
+                {actions.map(item => <button type="button" key={item} title={item} aria-label={item}
+                  className={item === "Delete Player" ? "danger" : ""}
+                  onClick={() => setAction(item)}><Icon name={item} /></button>)}
+              </div>}
+              <button type="button" title="Cancel" aria-label="Cancel" onClick={closeMenu}><Icon name="Close" /></button>
             </div>
-            <small>{stamp(player)}　·　{player.confirmed === player.text ? "本次暂存" : "未确认"}</small>
-            <p>{player.text || "暂无笔记"}</p>
-          </article>)}
+            {action && <footer>
+              {action === "Rename" ? <input aria-label="New name" value={replacement} maxLength={80}
+                onChange={e => { setReplacement(e.target.value); setError(""); }} /> :
+                <span>{action === "Delete Player" ? "Delete this player and their note?" : "Clear this note and keep the player?"}</span>}
+              <button type="submit" aria-label={action} title={"Confirm " + action} className={action === "Rename" ? "primary" : "danger"}><Icon name={action === "Rename" ? "Save" : action} /></button>
+            </footer>}
+          </form>}
+          {expanded && <>
+            <div ref={list} role="listbox" id="matches" aria-label="Players">
+              {matches.map((player, i) => {
+                const key = player.name.toLowerCase();
+                const term = terms.find(t => key.includes(t)) || "";
+                const start = key.indexOf(term);
+                const end = start + term.length;
+                const fixed = pins.includes(player.name);
+                const label = fixed ? "Unpin" : "Pin";
+                return <button key={player.name} id={"player-" + i} role="option" aria-selected={index === i}
+                  aria-label={label + " " + player.name} title={label + " (Enter)"}
+                  onPointerMove={() => setIndex(i)} onClick={() => pin(player)}>
+                  <b>{player.name.slice(0, start)}<mark>{player.name.slice(start, end)}</mark>{player.name.slice(end)}</b>
+                  <span>{player.text.split("\n", 1)[0]}</span>
+                  <Pin active={fixed} />
+                </button>;
+              })}
+              {canCreate && !matches.length && <button role="option" id="player-0" aria-selected="true" title="Add player (Enter)" aria-label={"Add " + name} onClick={() => edit()}>
+                <Icon name="Add" /><b>{name}</b>
+              </button>}
+            </div>
+            {(!count || players.length > 0) && <footer>
+              {!count && "No matches"}
+              {canCreate && matches.length > 0 && <button title="Add player" aria-label="Add player" onClick={() => edit()}><Icon name="Add" /></button>}
+              {players.length > 0 && <button className="copy" aria-label="Copy JSON"
+                title="Copy JSON · All players, including drafts" onClick={copySession}>
+                <Icon name={copied ? "Save" : "Copy"} />
+              </button>}
+            </footer>}
+          </>}
+          {draft && <div className="editor">
+            <div className="line">
+              <button title="Back to search" aria-label="Back to search" onClick={() => {
+                if (editing?.isNew) setPins(prev => [draft.name, ...prev]);
+                search(""); input.current?.focus();
+              }}><Icon name="Back" /></button>
+              <strong>{draft.name}</strong>
+              <button title="Cancel" aria-label="Cancel" onClick={() => {
+                setPlayers(baseline); search(""); input.current?.focus();
+              }}><Icon name="Close" /></button>
+              <button className="primary" title="Save for this session" aria-label="Save"
+                disabled={confirmed || !draft.text.trim()} onClick={confirm}><Icon name="Save" /></button>
+            </div>
+            <textarea aria-label="Note" placeholder="Write a note…" value={draft.text}
+              onChange={e => setPlayers(updateDraft(players, { ...draft, text: e.target.value }))} />
+          </div>}
+          {!menu && !draft && visible.length > 0 && <section className="compare">
+            <div className="cards" ref={cards}>
+              {visible.map(player => {
+                const label = player === live ? "Pin" : "Unpin";
+                return <article key={player.name} aria-label={player.name}>
+                  <div className="line"><strong>{player.name}</strong>
+                    <button title={label} aria-label={label} onClick={() => pin(player)}>
+                      <Pin active={player !== live} />
+                    </button>
+                    <button title="Edit (F2)" aria-label="Edit" onClick={() => edit(player)}><Icon name="Edit" /></button>
+                    <button title="More actions" aria-label="More actions" onClick={() => {
+                      setMenu(player.name); setReplacement(player.name);
+                    }}><Icon name="More" /></button>
+                  </div>
+                  <p>{player.text || "No note"}</p>
+                </article>;
+              })}
+            </div>
+          </section>}
         </div>
-      </section>}
+      </section>
     </div>
   );
 }
