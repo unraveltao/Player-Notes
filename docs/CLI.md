@@ -79,7 +79,8 @@ exe = Path("pn.exe").resolve()
 
 def pn(*args, body=None):
     cmd = [str(exe), *args]
-    r = subprocess.run(cmd, input=body, text=True, encoding="utf-8", capture_output=True)
+    data = None if body is None else body.encode("utf-8")
+    r = subprocess.run(cmd, input=data, capture_output=True)
     if r.returncode:
         raise RuntimeError(json.loads(r.stderr)["error"])
     return json.loads(r.stdout)
