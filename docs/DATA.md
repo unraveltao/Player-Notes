@@ -14,7 +14,7 @@
 <a id="legacy"></a>
 ## 从 0.1 预览版迁移
 
-1. **保持旧版运行。** 清空搜索框，按 ↓ 展开列表，点击 **Copy JSON**。每个旧版进程只有自己的会话。分别导出，避免覆盖文件。已经退出且未导出的旧会话无法从新版恢复。
+1. **保持旧版运行。** 支持导出的版本：清空搜索框，按 ↓ 展开列表，点击 **Copy JSON**。每个旧版进程只有自己的会话。分别导出，避免覆盖文件。Already-exited, unexported sessions cannot be recovered. The earliest v0.1.0-preview.1 did not contain Copy JSON; keep it running, open the Quick Panel using its configured shortcut, and recover each visible full record and pin membership before exiting. Never invent timestamps or prior confirmed text that the old UI does not expose.
 2. 解压新版，在解压目录打开 PowerShell 7，执行以下命令。文件使用随机名字，记录打印出的路径。复制后不要先复制别的内容。
 
 ```powershell

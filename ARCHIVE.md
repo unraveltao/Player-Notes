@@ -4,13 +4,13 @@
 
 | Reference | Verified baseline |
 | --- | --- |
-| Last public build | [v0.2.0-preview.1](https://github.com/unraveltao/Player-Notes/releases/tag/v0.2.0-preview.1), released 2026-12-25, unsigned Windows x64 portable preview |
+| Last public build | [v0.2.0-preview.1](https://github.com/unraveltao/Player-Notes/releases/tag/v0.2.0-preview.1), released 2026-12-25, unsigned Windows x64 portable preview and [current-user NSIS installer](https://github.com/unraveltao/Player-Notes/releases/download/v0.2.0-preview.1/Player-Notes-v0.2.0-preview.1-windows-x64-setup.exe) |
 | Product commit | [`1d7738afdb4a19f8a62da3aa8b78792b51d240e7`](https://github.com/unraveltao/Player-Notes/commit/1d7738afdb4a19f8a62da3aa8b78792b51d240e7) |
 | Release verification | [Windows CI](https://github.com/unraveltao/Player-Notes/actions/runs/51799362477) · [Acceptance report](docs/STATUS.md) · [Release history](CHANGELOG.md) |
 
 ## Retirement decision
 
-The owner paused development after shipping durable note capture and script access. The software remains usable. The owner retained GitHub, local working files and personal data. The handoff report was already published when the temporary planning workspace was cleared. This documentation repair added the missing root archive after that cleanup. It leaves the product tag and binaries unchanged.
+The owner paused development after shipping durable note capture and script access. The software remains usable. The owner retained GitHub, local working files and personal data. The handoff report was already published when the temporary planning workspace was cleared. The root archive was added after cleanup. A final packaging-only follow-up on 2026-12-26 added an unsigned NSIS installer using the exact previously released GUI and CLI binaries, with the product tag and original ZIP unchanged. No feature development resumed. See [installer packaging and final verification](docs/INSTALLER.md).
 
 ## What shipped and why
 
@@ -23,7 +23,7 @@ Player Notes helps a player look up opponents, compare pinned cards and record o
 
 ## Evidence and limits
 
-The retirement review checked the public release, tag, product SHA and successful Windows workflow. The release report records 38 automated tests and Windows 11 checks covering restart, drafts, history, pin order, CLI refresh and conflicts. These runtime checks were performed for the release. This archive-only repair did not repeat gameplay testing.
+The retirement review checked the public release, tag, product SHA and successful Windows workflow. The release report records 38 automated tests and Windows 11 checks covering restart, drafts, history, pin order, CLI refresh and conflicts. These runtime checks were performed for the release. Final installer verification confirmed a current-user installation, exact installed GUI/CLI SHA-256, Windows startup and local store integrity. A legacy running session without a Copy JSON button was recovered from its existing UI, migrated and checked against the visible source text and pins; older timestamps or earlier confirmed draft variants were not recoverable through that UI. No personal records are included in this repository. Gameplay compatibility was not re-tested.
 
 Windows 10, mixed-DPI monitors, sleep and resume, exclusive fullscreen, raw game input and power loss remain unverified. Listening for a letter combination reserves each letter individually while the panel is hidden. Test the target game before relying on suppression. The [handoff report](docs/STATUS.md) lists the remaining compatibility and scaling work.
 
@@ -47,4 +47,4 @@ $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $env:PLAYER_NOTES_HOME "webview"
 
 ## Revival history
 
-No revival has been recorded. Append dated entries with the new objective, verified starting commit, checks performed and changes to scope. Preserve this retirement baseline.
+No feature revival has been recorded. 2026-12-26: final installable packaging and documentation only, preserving the retirement baseline and product commit. Append future revival entries with objective, verified starting commit, checks and scope if development is ever resumed.

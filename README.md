@@ -4,7 +4,7 @@
 
 在游戏中搜人、记一条观察，下一次遇见时继续补写。
 
-[**下载 Windows x64 便携包**](https://github.com/unraveltao/Player-Notes/releases/download/v0.2.0-preview.1/Player-Notes-v0.2.0-preview.1-windows-x64.zip) · [发布说明与校验值](https://github.com/unraveltao/Player-Notes/releases/tag/v0.2.0-preview.1) · [CLI 手册](docs/CLI.md) · [维护交接](docs/STATUS.md) · [项目归档与重启指南](ARCHIVE.md)
+[**Download Windows x64 Installer**](https://github.com/unraveltao/Player-Notes/releases/download/v0.2.0-preview.1/Player-Notes-v0.2.0-preview.1-windows-x64-setup.exe) · [**下载 Windows x64 便携包**](https://github.com/unraveltao/Player-Notes/releases/download/v0.2.0-preview.1/Player-Notes-v0.2.0-preview.1-windows-x64.zip) · [发布说明与校验值](https://github.com/unraveltao/Player-Notes/releases/tag/v0.2.0-preview.1) · [CLI 手册](docs/CLI.md) · [维护交接](docs/STATUS.md) · [项目归档与重启指南](ARCHIVE.md)
 
 <img src="docs/images/search.png" width="520" alt="默认只显示紧凑搜索栏">
 </div>
@@ -12,11 +12,11 @@
 **v0.2.0-preview.1** 开始将玩家、长期总结、逐条观察、草稿和固定顺序保存在本机。桌面端与 `pn.exe` 共用 SQLite。免登录，无需订阅或配置 AI。项目暂缓新增功能，当前可用范围和遗留问题见[验收报告](docs/STATUS.md)。
 
 > [!IMPORTANT]
-> **从 0.1 预览版升级时请先别退出旧版。** 旧版数据只在内存里。空搜索框按 ↓，点 **Copy JSON**，将剪贴板另存为 UTF-8 文件，再[按步骤迁移](docs/DATA.md#legacy)。已有持久化数据库的用户可先运行 `.\pn.exe backup`，退出原程序后打开新版。
+> **从 0.1 预览版升级时请先别退出旧版。** 旧版数据只在内存里。支持 Copy JSON 的 0.1 版本：空搜索框按 ↓，点 **Copy JSON**，将剪贴板另存为 UTF-8 文件；最早的 0.1.0-preview.1 没有该按钮，需要保持运行并先恢复可见记录。见[迁移说明](docs/DATA.md#legacy)。已有持久化数据库的用户可先运行 `.\pn.exe backup`，退出原程序后打开新版。
 
 ## 一分钟上手
 
-1. 解压 ZIP。需要 Windows x64 和 Microsoft Edge WebView2 Runtime。程序未签名，可用 `Get-FileHash .\Player-Notes-v0.2.0-preview.1-windows-x64.zip` 对照发布页 `SHA256SUMS.txt`。
+1. Use the Windows x64 installer or extract the ZIP. Both require WebView2 and are unsigned previews. Verify the published checksum; see [installer packaging and verification](docs/INSTALLER.md).
 2. 运行 `playernotes.exe`，左键单击托盘图标，或按 **Ctrl + Alt + Shift + P**。已有自定义快捷键会沿用。
 3. 输入 `Mira`，按 Enter 新建，写下观察。点勾或 **Ctrl + Enter** 保存并继续写下一条。点左箭头也会保存当前内容，刚新建的玩家自动置顶。
 4. 下次搜到 Mira，按 **F2** 补写。点书签编辑长期总结，点时钟展开历史，点某条记录可修正原文。时间按本地时区显示。
