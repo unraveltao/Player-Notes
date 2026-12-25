@@ -1,3 +1,4 @@
+pub mod store;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 

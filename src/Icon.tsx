@@ -1,4 +1,6 @@
 const paths = {
+  Summary: "M5 3h14v18l-7-5-7 5z",
+  History: "M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v6l4 2",
   Rename: "M3 5h12v3M3 8V5m6 0v14m-4 0h8M19 4v16m-2-16h4m-4 16h4",
   "Clear Note": "M4 16l11-12q1-1 2 0l4 4q1 1 0 2L12 20H8l-4-4zm5-6 7 6M12 20h9",
   "Delete Player": "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",

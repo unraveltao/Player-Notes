@@ -1,4 +1,4 @@
-name: P0 verify
+name: Windows verification
 on:
   push:
   pull_request:
@@ -30,13 +30,17 @@ jobs:
           cargo fmt --manifest-path spike-core/Cargo.toml --check
           cargo fmt --manifest-path src-tauri/Cargo.toml --check
           cargo test --manifest-path spike-core/Cargo.toml --locked
+          cargo test --manifest-path src-tauri/Cargo.toml --locked
+          cargo build --manifest-path spike-core/Cargo.toml --release --locked --bin pn
           cargo build --manifest-path spike-core/Cargo.toml --locked --bin pn-mcp-spike
           python scripts/check_mcp_stdio.py spike-core/target/debug/pn-mcp-spike.exe
       - name: Native Tauri Windows build (no installer)
         run: npm run tauri:build -- --ci
       - uses: actions/upload-artifact@v4
         with:
-          name: player-notes-p0-windows-native
-          path: src-tauri/target/release/playernotes.exe
+          name: player-notes-windows-native
+          path: |
+            src-tauri/target/release/playernotes.exe
+            spike-core/target/release/pn.exe
           if-no-files-found: error
           retention-days: 5

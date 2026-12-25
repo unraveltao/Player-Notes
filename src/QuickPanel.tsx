@@ -1,6 +1,7 @@
+import { useNotebook } from "./useNotebook";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { changePlayer, type PlayerAction, playerMatches, searchTerms, updateDraft, type PlayerDraft } from "./players";
+import { changePlayer, type PlayerAction, playerMatches, searchTerms, updateDraft, newPlayer, record, preview, type Player } from "./players";
 import { usePanelDrag } from "./usePanelDrag";
 import { listen } from "@tauri-apps/api/event";
 import { Icon, Pin } from "./Icon";
@@ -14,19 +15,22 @@ export function QuickPanel() {
   const panel = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const cards = useRef<HTMLDivElement>(null);
-  const [players, setPlayers] = useState<PlayerDraft[]>([]);
+
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState(false);
   const [index, setIndex] = useState(0);
-  const [pins, setPins] = useState<string[]>([]);
+
   const [editing, setEditing] = useState<{ name: string; isNew: boolean } | null>(null);
   const [error, setError] = useState("");
   const [menu, setMenu] = useState("");
   const [action, setAction] = useState<PlayerAction | null>(null);
   const [replacement, setReplacement] = useState("");
-  const [baseline, setBaseline] = useState<PlayerDraft[]>([]);
+  const [baseline, setBaseline] = useState<Player[]>([]);
   const [copied, setCopied] = useState(false);
   const [settings, setSettings] = useState("");
+  const [summary, setSummary] = useState(false);
+  const [history, setHistory] = useState(false);
+  const { players, setPlayers, pins, setPins, ready, problem, recover, flush, snapshot } = useNotebook(!!editing || !!menu);
   usePanelDrag(panel, setError);
 
   useEffect(() => {
@@ -50,7 +54,7 @@ export function QuickPanel() {
   const name = query.trim();
   const terms = searchTerms(name);
   const draft = players.find(p => p.name === editing?.name);
-  const confirmed = draft !== undefined && draft.text === draft.confirmed;
+  const canSave = draft && (summary ? draft.summaryDraft !== undefined : !!draft.text.trim());
   const matches = playerMatches(players, name);
   const canCreate = terms.length === 1 && !/[,，、]/.test(name) && matches[0]?.name.toLowerCase() !== name.toLowerCase();
   const count = matches.length || Number(canCreate);
@@ -97,13 +101,15 @@ export function QuickPanel() {
     };
   }, []);
 
+  useEffect(() => { if (ready) input.current?.focus(); }, [ready]);
+
   useEffect(() => {
     const area = panel.current?.querySelector("textarea");
     if (area) {
       area.focus();
       area.setSelectionRange(area.value.length, area.value.length);
     }
-  }, [editing]);
+  }, [editing, summary]);
 
   // Scroll the list only, never the entire transparent WebView.
   useEffect(() => {
@@ -127,6 +133,7 @@ export function QuickPanel() {
   }, [selected?.name, pins]);
 
   function hide() {
+    void flush();
     void invoke("hide_quick").catch(() => setError("Hide failed"));
   }
 
@@ -154,7 +161,7 @@ export function QuickPanel() {
 
   async function copySession() {
     try {
-      await navigator.clipboard.writeText(JSON.stringify(players, null, 2));
+      await navigator.clipboard.writeText(JSON.stringify(snapshot(), null, 2));
       setError("");
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1400);
@@ -174,15 +181,17 @@ export function QuickPanel() {
     if (list.current) list.current.scrollTop = 0;
   }
 
-  function pin(player: PlayerDraft) {
+  function pin(player: Player) {
     setPins(prev => prev.includes(player.name) ? prev.filter(n => n !== player.name) : [player.name, ...prev]);
     input.current?.focus();
     input.current?.select();
   }
 
-  function edit(player?: PlayerDraft) {
-    const target = player ?? (canCreate ? { name, text: "" } : null);
+  function edit(player?: Player) {
+    const target = player ?? (canCreate ? newPlayer(name) : null);
     if (!target) return;
+    setSummary(false);
+    setHistory(false);
     setBaseline(players);
     setPlayers(updateDraft(players, target));
     setEditing({ name: target.name, isNew: !player });
@@ -191,24 +200,32 @@ export function QuickPanel() {
   }
 
   function confirm() {
-    if (!draft || confirmed || !draft.text.trim()) return;
-    const saved = updateDraft(players, { ...draft, confirmed: draft.text, updatedAt: Date.now() });
+    if (!draft || !canSave) return;
+    const saved = updateDraft(players, record(draft, summary));
     setPlayers(saved);
     setBaseline(saved);
     panel.current?.querySelector("textarea")?.focus();
   }
 
+  useEffect(() => {
+    if (editing && players === baseline) void flush();
+  }, [baseline, editing, players]);
+
   return (
     <div className="quick-panel" ref={panel} lang="en">
       <section className="shell">
         <ShortcutBar mode={settings} onBack={() => setSettings("")} />
+        {problem && <div role="alert">{problem}
+          <button onClick={() => void flush()}>Retry</button>
+          <button onClick={async () => { if (await recover()) search(""); }}>Copy edits &amp; reload</button>
+        </div>}
         <div hidden={!!settings}>
           <div className="search">
             <span className="grip" title="Drag or hold anywhere to move" aria-hidden="true">⠿</span>
             <svg aria-hidden width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round">
               <circle cx="10" cy="10" r="7.5" /><path d="M16 16l6 6" />
             </svg>
-            <input ref={input} aria-label="Player name" placeholder="Search players…" autoComplete="off" spellCheck={false}
+            <input ref={input} disabled={!ready} aria-label="Player name" placeholder="Search players…" autoComplete="off" spellCheck={false}
               value={query} maxLength={80} onChange={e => search(e.target.value)}
               onFocus={e => { if (draft) e.target.select(); }}
               role="combobox" aria-expanded={expanded} aria-controls={expanded ? "matches" : undefined}
@@ -251,7 +268,7 @@ export function QuickPanel() {
             {action && <footer>
               {action === "Rename" ? <input aria-label="New name" value={replacement} maxLength={80}
                 onChange={e => { setReplacement(e.target.value); setError(""); }} /> :
-                <span>{action === "Delete Player" ? "Delete this player and their note?" : "Clear this note and keep the player?"}</span>}
+                <span>{action === "Delete Player" ? "Delete player, summary and history?" : "Clear summary, drafts and history?"}</span>}
               <button type="submit" aria-label={action} title={"Confirm " + action} className={action === "Rename" ? "primary" : "danger"}><Icon name={action === "Rename" ? "Save" : action} /></button>
             </footer>}
           </form>}
@@ -268,7 +285,7 @@ export function QuickPanel() {
                   aria-label={label + " " + player.name} title={label + " (Enter)"}
                   onPointerMove={() => setIndex(i)} onClick={() => pin(player)}>
                   <b>{player.name.slice(0, start)}<mark>{player.name.slice(start, end)}</mark>{player.name.slice(end)}</b>
-                  <span>{player.text.split("\n", 1)[0]}</span>
+                  <span>{preview(player).split("\n", 1)[0]}</span>
                   <Pin active={fixed} />
                 </button>;
               })}
@@ -288,18 +305,46 @@ export function QuickPanel() {
           {draft && <div className="editor">
             <div className="line">
               <button title="Back to search" aria-label="Back to search" onClick={() => {
+                confirm();
                 if (editing?.isNew) setPins(prev => [draft.name, ...prev]);
                 search(""); input.current?.focus();
               }}><Icon name="Back" /></button>
               <strong>{draft.name}</strong>
+              <button title="Long-term summary" aria-label="Summary" aria-pressed={summary}
+                onClick={() => setSummary(!summary)}><Icon name="Summary" /></button>
+              <button title="Observation history" aria-label="History" aria-pressed={history}
+                onClick={() => setHistory(!history)}><Icon name="History" /></button>
               <button title="Cancel" aria-label="Cancel" onClick={() => {
                 setPlayers(baseline); search(""); input.current?.focus();
               }}><Icon name="Close" /></button>
-              <button className="primary" title="Save for this session" aria-label="Save"
-                disabled={confirmed || !draft.text.trim()} onClick={confirm}><Icon name="Save" /></button>
+              <button className="primary" title="Save (Ctrl+Enter)" aria-label="Save"
+                disabled={!canSave} onClick={confirm}><Icon name="Save" /></button>
             </div>
-            <textarea aria-label="Note" placeholder="Write a note…" value={draft.text}
-              onChange={e => setPlayers(updateDraft(players, { ...draft, text: e.target.value }))} />
+            <textarea aria-label={summary ? "Long-term summary" : "Note"}
+              placeholder={summary ? "Long-term summary…" : draft.editingId ? "Edit observation…" : "Add an observation…"}
+              value={summary ? draft.summaryDraft ?? draft.summary : draft.text}
+              onKeyDown={e => {
+                if (!e.nativeEvent.isComposing && e.ctrlKey && e.key === "Enter") {
+                  e.preventDefault();
+                  if (!e.repeat) confirm();
+                }
+              }}
+              onChange={e => setPlayers(updateDraft(players, summary
+                ? { ...draft, summaryDraft: e.target.value }
+                : { ...draft, text: e.target.value }))} />
+            {history && <div className="history">
+              {!draft.observations.length && <p>No observations</p>}
+              {draft.observations.map(o => <button key={o.id} disabled={!!draft.text || !!draft.editingId}
+                title={draft.text || draft.editingId ? "Finish your observation first" : "Edit observation"}
+                onClick={() => {
+                  setSummary(false);
+                  setPlayers(updateDraft(players, { ...draft, text: o.text, editingId: o.id }));
+                  panel.current?.querySelector("textarea")?.focus();
+                }}>
+                <time>{new Date(o.createdAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}</time>
+                <span>{o.text}</span>
+              </button>)}
+            </div>}
           </div>}
           {!menu && !draft && visible.length > 0 && <section className="compare">
             <div className="cards" ref={cards}>
@@ -315,7 +360,7 @@ export function QuickPanel() {
                       setMenu(player.name); setReplacement(player.name);
                     }}><Icon name="More" /></button>
                   </div>
-                  <p>{player.text || "No note"}</p>
+                  <p>{preview(player) || "No note"}</p>
                 </article>;
               })}
             </div>

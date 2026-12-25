@@ -11,3 +11,6 @@ opencode.json
 *.sqlite3-wal
 *.sqlite3-shm
 /src-tauri/gen/schemas/
+
+player-notes.db*
+desktop.lock

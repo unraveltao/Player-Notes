@@ -184,7 +184,13 @@ fn setup_tray(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
                     eprintln!("Orb settings: {error}");
                 }
             }
-            "quit" => app.exit(0),
+            "quit" => {
+                if let Some(panel) = app.get_webview_window("quick") {
+                    if panel.emit("flush-quit", ()).is_err() {
+                        let _ = show_panel(&panel);
+                    }
+                }
+            }
             _ => {}
         })
         .build(app)?;
@@ -208,8 +214,84 @@ fn toggle_quick(app: &tauri::AppHandle) {
     }
 }
 
+use spike_core::store::{directory, Notebook, Store};
+type Library = Mutex<Store>;
+
+fn quick_only(window: &WebviewWindow) -> Result<(), String> {
+    if window.label() == "quick" {
+        Ok(())
+    } else {
+        Err("Quick panel only".into())
+    }
+}
+
+#[tauri::command]
+fn load_notebook(window: WebviewWindow, state: tauri::State<Library>) -> Result<Notebook, String> {
+    quick_only(&window)?;
+    state.lock().map_err(|_| "Database unavailable")?.read()
+}
+#[tauri::command]
+fn notebook_revision(window: WebviewWindow, state: tauri::State<Library>) -> Result<u64, String> {
+    quick_only(&window)?;
+    state.lock().map_err(|_| "Database unavailable")?.revision()
+}
+#[tauri::command]
+fn save_notebook(
+    window: WebviewWindow,
+    state: tauri::State<Library>,
+    book: Notebook,
+) -> Result<u64, String> {
+    quick_only(&window)?;
+    state
+        .lock()
+        .map_err(|_| "Database unavailable")?
+        .save(&book)
+}
+#[tauri::command]
+fn finish_quit(window: WebviewWindow, saved: bool) -> Result<(), String> {
+    quick_only(&window)?;
+    if saved {
+        window.app_handle().exit(0)
+    } else {
+        show_panel(&window).map_err(|e| e.to_string())?
+    }
+    Ok(())
+}
+
+fn startup() -> Result<(std::fs::File, Store), String> {
+    let dir = directory()?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let lock = std::fs::File::options()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(dir.join("desktop.lock"))
+        .map_err(|e| e.to_string())?;
+    lock.try_lock()
+        .map_err(|_| "Cannot lock library. Check whether Player Notes is already running.")?;
+    Ok((lock, Store::open(&dir, true)?))
+}
+
 fn main() {
+    let (_lock, store) = match startup() {
+        Ok(pair) => pair,
+        Err(err) => {
+            eprintln!("{err}");
+            #[cfg(windows)]
+            unsafe {
+                let message: Vec<u16> = err.encode_utf16().chain([0]).collect();
+                windows_sys::Win32::UI::WindowsAndMessaging::MessageBoxW(
+                    std::ptr::null_mut(),
+                    message.as_ptr(),
+                    windows_sys::core::w!("Player Notes"),
+                    16,
+                );
+            }
+            return;
+        }
+    };
     tauri::Builder::default()
+        .manage(Mutex::new(store))
         .setup(|app| {
             #[cfg(windows)]
             app.manage(double_tap::start(app.handle())?);
@@ -257,6 +339,10 @@ fn main() {
             orb::orb_status,
             orb::orb_action,
             native_health,
+            load_notebook,
+            save_notebook,
+            notebook_revision,
+            finish_quit,
             bind_shortcut,
             set_recording,
             resize_quick,

@@ -1,6 +1,8 @@
 # Player Notes P0 Technical Spike Report
 
-## Actual status: NOT RUN
+> Historical spike only. The current [handoff and verification report](docs/STATUS.md) supersedes the initial roadmap. The shipped local CLI supports direct writes, and the experimental MCP probe remains separate.
+
+## Historical status at initial handoff: NOT RUN
 
 No build, runtime, or test command in this deliverable has been executed here. The shared server provides Node 24 and npm 11 but has no Rust, gcc, pkg-config, or GTK. The local Windows 11 machine has Rust and Node, but MSVC availability is not verified. Nothing below claims a passing build or runtime test.
 

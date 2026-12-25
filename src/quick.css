@@ -91,3 +91,11 @@ html.quick, .quick body { background: transparent; overflow: hidden; }
 .action footer { padding: 9px 0 0; font-size: 14px; }
 .choices { gap: 12px; padding-right: 12px; border-right: 1px solid var(--line); }
 .line strong { cursor: grab; user-select: none; }
+
+.editor button[aria-pressed="true"] { color: var(--gold); background: #322e24; }
+.history { max-height: 235px; overflow-y: auto; scrollbar-width: thin; }
+.history button { width: 100%; text-align: left; justify-content: flex-start; gap: 10px; }
+.history time { color: var(--gold); font-size: 12px; flex: none; }
+.history span { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.history button:disabled { opacity: .8; }
+.history p { color: var(--dim); font-size: 13px; }
