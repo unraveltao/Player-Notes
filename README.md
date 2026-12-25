@@ -4,7 +4,7 @@
 
 在游戏中搜人、记一条观察，下一次遇见时继续补写。
 
-[**下载 Windows x64 便携包**](https://github.com/unraveltao/Player-Notes/releases/download/v0.2.0-preview.1/Player-Notes-v0.2.0-preview.1-windows-x64.zip) · [发布说明与校验值](https://github.com/unraveltao/Player-Notes/releases/tag/v0.2.0-preview.1) · [CLI 手册](docs/CLI.md) · [维护交接](docs/STATUS.md)
+[**下载 Windows x64 便携包**](https://github.com/unraveltao/Player-Notes/releases/download/v0.2.0-preview.1/Player-Notes-v0.2.0-preview.1-windows-x64.zip) · [发布说明与校验值](https://github.com/unraveltao/Player-Notes/releases/tag/v0.2.0-preview.1) · [CLI 手册](docs/CLI.md) · [维护交接](docs/STATUS.md) · [项目归档与重启指南](ARCHIVE.md)
 
 <img src="docs/images/search.png" width="520" alt="默认只显示紧凑搜索栏">
 </div>
