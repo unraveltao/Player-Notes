@@ -1,6 +1,8 @@
 # Player Notes P0 Technical Spike Report
 
-## Actual status: NOT RUN
+## Historical status at initial handoff: NOT RUN
+
+> Updated 2026-12-25: this section records the original spike's state before execution. Subsequent Windows CI and native checks did run, and the Quick Panel preview was published. See [current verified release status and v0.2.0 roadmap](docs/STATUS.md) for exact release commit, test counts, artifact checksum, limitations and acceptance gate.
 
 No build, runtime, or test command in this deliverable has been executed here. The shared server provides Node 24 and npm 11 but has no Rust, gcc, pkg-config, or GTK. The local Windows 11 machine has Rust and Node, but MSVC availability is not verified. Nothing below claims a passing build or runtime test.
 
